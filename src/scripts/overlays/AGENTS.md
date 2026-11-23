@@ -61,6 +61,9 @@ yourself there.
 - On pointer down/move/long-press the manager computes all hotspots near the pointer
   (`global.hotspots`) plus each overlay's *own* hits (cached via `setHotspots`/`getHotspots`
   — manager-only, don't touch).
+- In Move mode the map pans on left-drag. To drag an object instead, call `e.preventDefault()`
+  in `onPointerDown`; `canvas-map.vue` then skips panning and long-press for that pointer
+  (see `RouteOverlay` steerpoint dragging).
 - Callbacks: `onPointerDown/Move/Up`, `onLongPress`, `onHover(Own)Hotspot`,
   `onClick`, `onClick(Own)Hotspot`. A click = pointer-up at the exact pointer-down position.
 
