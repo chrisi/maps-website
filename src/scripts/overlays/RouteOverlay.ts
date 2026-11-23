@@ -9,12 +9,17 @@ import {midpoint, vector} from "@/scripts/math.ts";
 import {drawTextBoxed} from "@/scripts/draw/basic.ts";
 import {pointOffsetRad} from "@/scripts/utils.ts";
 import type {Point2D} from "@/model/base.ts";
+import {OverlayMode} from "@/model/mode.ts";
 
 export class RouteOverlay extends BaseOverlay {
 
   private missionMgr: MissionManager
 
   private highlightSize = 20; //TODO: settings
+
+  private dragWaypoint: Waypoint | undefined = undefined
+  private dragOffset: Point2D = {x: 0, y: 0}
+  private dragMoved = false
 
   constructor(missionMgr: MissionManager) {
     super();
@@ -47,6 +52,35 @@ export class RouteOverlay extends BaseOverlay {
 
   public onClickOwnHotspot(hotspots: Hotspot[]) {
     this.global.currentWaypoint = hotspots[0]!.target as Waypoint
+  }
+
+  public onPointerDown(e: PointerEvent, ownHotspots: Hotspot[]) {
+    if (e.button != 0 || this.global.mode != OverlayMode.Move || ownHotspots.length == 0) return
+    this.dragWaypoint = ownHotspots[0]!.target as Waypoint
+    const pt = this.fromCnv({x: e.pageX, y: e.pageY})
+    this.dragOffset = {x: pt.x - this.dragWaypoint.tgt.x, y: pt.y - this.dragWaypoint.tgt.y}
+    this.dragMoved = false
+    // while other overlays have their own mode, that prevents map pan in the first place,
+    // waypoint movement works in default map pan mode, if a waypoint is hit, it is picked up
+    // for dragging and the event is swallowed otherwise the map is picked up for panning.
+    e.preventDefault()
+  }
+
+  public onPointerMove(e: PointerEvent) {
+    if (!this.dragWaypoint) return
+    const pt = this.fromCnv({x: e.pageX, y: e.pageY})
+    this.dragWaypoint.tgt.x = pt.x - this.dragOffset.x
+    this.dragWaypoint.tgt.y = pt.y - this.dragOffset.y
+    this.dragMoved = true
+    this.redraw()
+  }
+
+  public onPointerUp(e: PointerEvent) {
+    if (e.button != 0 || !this.dragWaypoint) return
+    const tgt = this.dragWaypoint.tgt
+    this.dragWaypoint = undefined
+    // commit: updates lat/long, leg distances, courses and TOS, notifies listeners
+    if (this.dragMoved) this.missionMgr.moveTarget(tgt, {x: tgt.x, y: tgt.y})
   }
 
   public onDraw(cnv: Canvas): void {

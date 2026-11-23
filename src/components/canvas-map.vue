@@ -430,6 +430,9 @@ function onDown(e: PointerEvent) {
   const pos = toImageCoords(e.clientX, e.clientY);
   emit('update:pos', pos);
 
+  // an overlay consumed this pointer (e.g. started dragging an object): no panning / long press
+  if (e.defaultPrevented) return;
+
   // allow mouse-wheel down even in suspend
   if (props.suspend && e.button != 1) return;
 

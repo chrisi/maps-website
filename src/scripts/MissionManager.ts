@@ -147,6 +147,46 @@ export class MissionManager {
     return this.dataCartridge!;
   }
 
+  // Move a target to a new world position (map pixels) and update all derived route data.
+  public moveTarget(tgt: Target, pos: Point2D) {
+    const res = this.global.map!.resolution
+    tgt.x = pos.x
+    tgt.y = pos.y
+    tgt.pos = feetToLatLong(this.global.map!.projection, {x: pos.x * res, y: (this.global.map!.pixels - pos.y) * res})
+    this.recalculateRoute()
+    this.recalculateCentroid()
+    this.mission!.changed = true
+    this.dataCartridgeEventHandler.forEach(cb => cb("changed"))
+  }
+
+  // Recalculate leg distance, course and time over steerpoint after target positions changed.
+  private recalculateRoute() {
+    const route = this.mission!.route
+    const tgts = this.dataCartridge!.targets
+    let tos = route[0]?.tos ?? 0
+    route.forEach((wp, i) => {
+      const tgtFrom = tgts[i]!
+      const tgtTo = tgts[i + 1]!
+      const leg = vector({x: tgtFrom.x, y: tgtFrom.y}, {x: tgtTo.x, y: tgtTo.y})
+      wp.tos = tos
+      wp.dist = leg.mag / this.global.map!.px2nm
+      wp.crs = rad2deg(leg.dir)
+      tos += getFlightHours(wp.spd, wp.dist) + tgtFrom.duration / 60
+    })
+  }
+
+  private recalculateCentroid() {
+    const c = {x: 0, y: 0, n: 0}
+    this.dataCartridge!.targets.forEach(t => {
+      if (t.x != 0 && t.y != 0) {
+        c.x += t.x
+        c.y += t.y
+        c.n += 1
+      }
+    })
+    this.mission!.centroid = c
+  }
+
   private initializeRoute(tos: number, speed: number) {
     const tgts = this.dataCartridge!.targets
     for (let i = 1; i < this.dataCartridge!.targets.length; i++) {
