@@ -141,7 +141,6 @@ export class RouteOverlay extends BaseOverlay {
   private drawRoute(cnv: Canvas, list: Target[]) {
     const ctx = cnv.context;
     let endRoute = false;
-    const px2nm = 6.95; // pixel to Nm scaler //TODO: move to constants
 
     ctx.setLineDash([]);
     ctx.font = '14px monospace';
@@ -166,8 +165,8 @@ export class RouteOverlay extends BaseOverlay {
         ctx.fillRect(mid.x - 3, mid.y - 3, 6, 6);
         ctx.stroke();
 
-        const dist = vec.mag / px2nm / cnv.scale
-        const strDist = dist >= 10 ? dist.toFixed(0) : dist.toFixed(1)
+        const dist = vec.mag / this.global.map!.px2nm / cnv.scale
+        const strDist = dist >= 100 ? dist.toFixed(0) : dist.toFixed(1)
 
         // Omit distance if the route segment is too short on current scale to declutter UI
         if (vec.mag > 50) {

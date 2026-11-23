@@ -75,12 +75,16 @@ export class OverlayManager {
             scale: scale
           }
           const start = performance.now() // Start timing
-          overlay.onDraw(this.cnv)
+          context.save()
+          try {
+            overlay.onDraw(this.cnv)
+          } finally {
+            context.restore()
+          }
           const end = performance.now() // End timing
 
           if (this.settings.settings.debug) {
             const elapsedMs = end - start
-            console.log(elapsedMs)
             let stats = this.perfStats.get(overlay)
             if (!stats) {
               stats = {
@@ -127,7 +131,12 @@ export class OverlayManager {
             offset: offset,
             scale: scale
           }
-          overlay.onDrawLegend(this.cnv)
+          context.save()
+          try {
+            overlay.onDrawLegend(this.cnv)
+          } finally {
+            context.restore()
+          }
         }
       } catch (err) {
         console.error(this.errorMessage(overlay) + ` on redraw legend with scale ${scale}.`, err);
