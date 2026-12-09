@@ -170,12 +170,24 @@ const global = useGlobalStore()
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)$/
 const mission = ref<Mission>()
 const profileVisible = ref(false)
+const routeChanged = ref(false)
 
 onMounted(() => {
   props.missionManager.onDataCartridgeEvent(() => {
     mission.value = props.missionManager.getMission()
+    routeChanged.value = props.missionManager.hasRouteChanges()
   })
 })
+
+const downloadIni = () => {
+  const blob = new Blob([props.missionManager.exportIni()], {type: 'text/plain'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = props.missionManager.getIniFileName()
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 const getProfileWaypoints = (): Point3D[] => {
   if (!mission.value) return []
@@ -289,6 +301,7 @@ const radioFreq = (idx: number): string => {
         <tool-spacer/>
         <tool-button id="showProfile" icon="/icons/buttons/flight-profile.png" tooltip="Show Flight Profile" @click="showProfile"/>
         <tool-button id="zoomRoute" icon="/icons/buttons/route.png" tooltip="Zoom to Route" @click="btnClick"/>
+        <tool-button v-if="routeChanged" id="downloadIni" icon="/icons/buttons/download.png" tooltip="Download modified ini" @click="downloadIni"/>
         <tool-spacer separator/>
         <tool-output label="AWACS" value="Lynx5"/>
         <tool-output label="Tanker" value="Texaco"/>

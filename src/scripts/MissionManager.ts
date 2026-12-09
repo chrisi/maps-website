@@ -27,6 +27,12 @@ export class MissionManager {
 
   private missionLoaded: boolean = false;
 
+  // original ini content and bookkeeping for exporting a modified ini
+  private iniFileName = "";
+  private iniLines: string[] = [];
+  private targetLineIdx = new Map<Target, number>();
+  private movedTargets = new Set<Target>();
+
   private dataCartridgeEventHandler: ((type: string) => void)[] = [];
 
   public onDataCartridgeEvent(cb: ((type: string) => void)) {
@@ -62,11 +68,19 @@ export class MissionManager {
       changed: false
     }
 
-    ini.forEach(line => {
+    this.iniFileName = title;
+    this.iniLines = [...ini];
+    this.targetLineIdx.clear();
+    this.movedTargets.clear();
+
+    ini.forEach((line, idx) => {
         if (line.startsWith('title')) this.addTitle(line)
         if (line.startsWith('ppt_')) this.addPrePlannedThreat(line);
         if (line.startsWith('lineSTPT_')) this.addLineSteerPoint(line);
-        if (line.startsWith('target_')) this.addTarget(line);
+        if (line.startsWith('target_')) {
+          const tgt = this.addTarget(line);
+          if (tgt) this.targetLineIdx.set(tgt, idx);
+        }
         if (line.includes('HF_', 1) && !line.includes('COMMENT', 4)) this.addRadio(line);
       }
     )
@@ -153,10 +167,42 @@ export class MissionManager {
     tgt.x = pos.x
     tgt.y = pos.y
     tgt.pos = feetToLatLong(this.global.map!.projection, {x: pos.x * res, y: (this.global.map!.pixels - pos.y) * res})
+    this.movedTargets.add(tgt)
     this.recalculateRoute()
     this.recalculateCentroid()
     this.mission!.changed = true
     this.dataCartridgeEventHandler.forEach(cb => cb("changed"))
+  }
+
+  // true if steerpoints were modified since the ini was loaded
+  public hasRouteChanges(): boolean {
+    return this.movedTargets.size > 0
+  }
+
+  // Suggested file name for downloading the modified ini
+  public getIniFileName(): string {
+    const name = this.iniFileName.trim() || "mission"
+    return name.toLowerCase().endsWith(".ini") ? name : `${name}.ini`
+  }
+
+  // Returns the originally loaded ini with the coordinates of moved targets replaced.
+  // All other lines (and all other fields of target lines) are kept untouched.
+  public exportIni(): string {
+    const res = this.global.map!.resolution
+    const lines = [...this.iniLines]
+    this.movedTargets.forEach(tgt => {
+      const idx = this.targetLineIdx.get(tgt)
+      if (idx === undefined) return
+      const line = lines[idx]!
+      const cr = line.endsWith("\r") ? "\r" : ""
+      const eq = line.indexOf("=")
+      const data = line.substring(eq + 1, line.length - cr.length).split(",")
+      // ini order is: north (y feet), east (x feet), ...
+      data[0] = ((this.global.map!.pixels - tgt.y) * res).toFixed(6)
+      data[1] = " " + (tgt.x * res).toFixed(6)
+      lines[idx] = line.substring(0, eq + 1) + data.join(",") + cr
+    })
+    return lines.join("\n")
   }
 
   // Recalculate leg distance, course and time over steerpoint after target positions changed.
@@ -261,7 +307,7 @@ export class MissionManager {
   }
 
   // Parse and create Target object
-  private addTarget(line: string) {
+  private addTarget(line: string): Target | undefined {
     const res = this.global.map!.resolution
     const data = line.substring(line.indexOf("=") + 1).split(",");
     if (data.length < 3) return;
@@ -301,6 +347,7 @@ export class MissionManager {
       this.mission!.centroid.y += target.y;
       this.mission!.centroid.n += 1;
     }
+    return target;
   }
 
   // Parse and create Radio object
